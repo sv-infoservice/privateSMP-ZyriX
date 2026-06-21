@@ -1,0 +1,746 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PrivateSMP - Поддержка сервера</title>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;700;900&display=swap" rel="stylesheet">
+    <style>
+        /* --- Базовые стили и переменные --- */
+        :root {
+            --mc-green: #3c8527;
+            --mc-green-light: #5cbf3f;
+            --mc-green-dark: #1e4213;
+            --mc-gray: #444;
+            --mc-bg-dark: rgba(20, 20, 20, 0.85);
+            --text-color: #ffffff;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body {
+            font-family: 'Montserrat', sans-serif;
+            color: var(--text-color);
+            background: #111 url('fon.png') no-repeat center center fixed;
+            background-size: cover;
+            overflow-x: hidden;
+            line-height: 1.6;
+        }
+
+        .bg-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(180deg, rgba(0,0,0,0.4) 0%, rgba(0,0,0,0.8) 100%);
+            z-index: -1;
+        }
+
+        /* --- Экран загрузки --- */
+        #loader {
+            position: fixed;
+            inset: 0;
+            background: #111;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 9999;
+            transition: opacity 0.5s ease, visibility 0.5s;
+        }
+        .loader-text {
+            font-size: 2.5rem;
+            font-weight: 900;
+            color: var(--mc-green-light);
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            animation: pulse 1.5s infinite alternate;
+        }
+        @keyframes pulse {
+            0% { transform: scale(0.95); text-shadow: 0 0 10px rgba(92, 191, 63, 0.5); }
+            100% { transform: scale(1.05); text-shadow: 0 0 20px rgba(92, 191, 63, 1); }
+        }
+
+        /* --- Выезжающая панель IP --- */
+        #ip-banner {
+            position: fixed;
+            top: -90px;
+            left: 0;
+            width: 100%;
+            background: var(--mc-bg-dark);
+            border-bottom: 4px solid var(--mc-green);
+            border-radius: 0 0 20px 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 15px;
+            z-index: 1000;
+            transition: transform 0.4s ease-out;
+            backdrop-filter: blur(5px);
+            box-shadow: 0 10px 20px rgba(0,0,0,0.5);
+        }
+        #ip-banner.show {
+            transform: translateY(90px);
+        }
+        .ip-text {
+            font-size: 1.2rem;
+            font-weight: 700;
+            margin-right: 20px;
+        }
+        .toggle-ip-btn {
+            position: fixed;
+            top: 15px;
+            right: 20px;
+            z-index: 1001;
+            background: var(--mc-bg-dark);
+            border: 2px solid var(--mc-gray);
+            color: white;
+            padding: 10px 15px;
+            font-family: inherit;
+            font-weight: bold;
+            cursor: pointer;
+            border-radius: 12px;
+            transition: background-color 0.2s ease, transform 0.2s ease, border-color 0.2s ease;
+        }
+        .toggle-ip-btn:hover {
+            background: var(--mc-green);
+            transform: scale(1.05);
+            border-color: var(--mc-green-light);
+        }
+
+        /* --- Сайдбар (Боковое меню) --- */
+        #sidebar-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.6);
+            z-index: 1004;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.3s ease;
+            backdrop-filter: blur(3px);
+        }
+        #sidebar-overlay.active {
+            opacity: 1;
+            visibility: visible;
+        }
+        #sidebar {
+            position: fixed;
+            top: 0;
+            left: 0; /* Оставляем на 0 */
+            transform: translateX(-100%); /* Прячем за экран через transform (чтобы не лагало) */
+            width: 300px;
+            height: 100vh;
+            background: var(--mc-bg-dark);
+            border-right: 4px solid var(--mc-green);
+            z-index: 1005;
+            transition: transform 0.4s cubic-bezier(0.25, 0.8, 0.25, 1); /* Идеальная плавность GPU */
+            backdrop-filter: blur(10px);
+            padding: 80px 20px 20px 20px;
+            box-shadow: 10px 0 30px rgba(0,0,0,0.7);
+            border-radius: 0 20px 20px 0;
+        }
+        #sidebar.active {
+            transform: translateX(0); /* Плавно выезжает */
+        }
+        #sidebar h2 {
+            color: var(--mc-green-light);
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 2rem;
+            font-weight: 900;
+        }
+        .sidebar-toggle-btn {
+            position: fixed;
+            top: 15px;
+            left: 20px;
+            z-index: 1006;
+            background: var(--mc-bg-dark);
+            border: 2px solid var(--mc-gray);
+            color: white;
+            width: 45px;
+            height: 45px;
+            font-size: 1.5rem;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            border-radius: 12px;
+            transition: background-color 0.2s ease, transform 0.2s ease, border-color 0.2s ease;
+        }
+        .sidebar-toggle-btn:hover {
+            background: var(--mc-green);
+            transform: scale(1.1);
+            border-color: var(--mc-green-light);
+        }
+
+        /* Кнопки соцсетей */
+        .social-btn {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            width: 100%;
+            margin-bottom: 15px;
+        }
+        .tg-btn {
+            background-color: #2AABEE !important;
+            border-color: #1a7bb2 !important;
+            box-shadow: 0 4px 0 #1a7bb2 !important;
+        }
+        .tg-btn:hover { background-color: #38bdf8 !important; }
+
+        .discord-btn {
+            background-color: #5865F2 !important;
+            border-color: #404eed !important;
+            box-shadow: 0 4px 0 #404eed !important;
+        }
+        .discord-btn:hover { background-color: #7289da !important; }
+        .social-icon { width: 24px; height: 24px; fill: white; }
+
+        /* --- Кнопки в стиле Minecraft --- */
+        .mc-btn {
+            background-color: var(--mc-green);
+            color: white;
+            border: 2px solid var(--mc-green-dark);
+            border-top: 2px solid var(--mc-green-light);
+            border-left: 2px solid var(--mc-green-light);
+            padding: 10px 20px;
+            font-family: 'Montserrat', sans-serif;
+            font-weight: 900;
+            font-size: 0.95rem;
+            text-transform: uppercase;
+            cursor: pointer;
+            box-shadow: 0 4px 0 var(--mc-green-dark);
+            transition: transform 0.15s ease-out, box-shadow 0.15s ease-out, background-color 0.2s ease;
+            display: inline-block;
+            text-decoration: none;
+            text-align: center;
+            border-radius: 12px;
+        }
+        .mc-btn:active {
+            transform: translateY(4px);
+            box-shadow: 0 0 0 var(--mc-green-dark);
+        }
+        .mc-btn:hover {
+            background-color: #4aad32;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 10px rgba(92, 191, 63, 0.3), 0 4px 0 var(--mc-green-dark);
+        }
+
+        .mc-btn.gray {
+            background-color: #777;
+            border-color: #555 #999 #999 #555;
+            box-shadow: 0 4px 0 #333;
+        }
+        .mc-btn.gray:hover {
+            background-color: #888;
+            box-shadow: 0 6px 10px rgba(119, 119, 119, 0.3), 0 4px 0 #333;
+        }
+        .mc-btn.gray:active { box-shadow: 0 0 0 #333; transform: translateY(4px); }
+
+        /* --- Основной контент --- */
+        .container {
+            max-width: 1200px;
+            margin: 80px auto;
+            padding: 20px;
+            position: relative;
+            z-index: 10;
+        }
+
+        .intro-section {
+            background: var(--mc-bg-dark);
+            padding: 30px;
+            border-radius: 20px;
+            border: 2px solid #444;
+            text-align: center;
+            margin-bottom: 40px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            backdrop-filter: blur(10px);
+            transition: transform 0.3s ease-out, box-shadow 0.3s ease-out, border-color 0.3s ease-out;
+            will-change: transform;
+        }
+        .intro-section:hover {
+            transform: translateY(-8px);
+            box-shadow: 0 15px 40px rgba(0,0,0,0.7);
+            border-color: var(--mc-green);
+        }
+        .intro-section h1 {
+            font-size: 2.2rem;
+            color: var(--mc-green-light);
+            margin-bottom: 15px;
+            font-weight: 900;
+        }
+        .intro-section p {
+            font-size: 1.05rem;
+            max-width: 800px;
+            margin: 0 auto;
+        }
+
+        /* --- Карточки поддержки --- */
+        .cards-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 20px;
+        }
+        .card {
+            background: rgba(30, 30, 30, 0.9);
+            border: 2px solid #444;
+            border-radius: 20px;
+            padding: 25px 20px;
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            transition: transform 0.25s ease-out, box-shadow 0.25s ease-out, border-color 0.25s ease-out;
+            will-change: transform;
+        }
+        .card:hover {
+            transform: translateY(-8px);
+            box-shadow: 0 15px 30px rgba(0,0,0,0.7);
+            border-color: var(--mc-green);
+        }
+
+        /* Контейнер для цены и иконки */
+        .price-wrapper {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 10px; /* Расстояние между иконкой и текстом */
+            margin-bottom: 10px;
+            transition: transform 0.2s ease-out;
+        }
+        .card:hover .price-wrapper {
+            transform: scale(1.08); /* Увеличивается вместе с иконкой при наведении */
+        }
+        .card-icon {
+            width: 32px; /* Размер иконки (советую 32x32 или 64x64 пикселей) */
+            height: 32px;
+            object-fit: contain;
+        }
+        .card-price {
+            font-size: 1.8rem;
+            font-weight: 900;
+            color: var(--mc-green-light);
+        }
+
+        .card-list {
+            list-style: none;
+            margin-bottom: 20px;
+            flex-grow: 1;
+            text-align: left;
+        }
+        .card-list li {
+            margin-bottom: 8px;
+            padding-left: 25px;
+            position: relative;
+            font-size: 0.9rem;
+            line-height: 1.4;
+        }
+        .card-list li::before {
+            content: '✔';
+            position: absolute;
+            left: 0;
+            color: var(--mc-green-light);
+            font-weight: bold;
+        }
+
+        /* Особая карточка 1000р (Горизонтальная) */
+        .fire-card {
+            border: 2px solid #ff4500;
+            background: linear-gradient(135deg, rgba(50, 10, 0, 0.9) 0%, rgba(20, 0, 0, 0.9) 100%);
+            animation: fireGlow 3s infinite alternate;
+            position: relative;
+            overflow: hidden;
+        }
+        .fire-card::after {
+            content: '';
+            position: absolute;
+            bottom: 0; left: 0; width: 100%; height: 50px;
+            background: linear-gradient(0deg, rgba(255,69,0,0.2) 0%, transparent 100%);
+            pointer-events: none;
+        }
+        .fire-card .card-price { color: #ff5500; text-shadow: 0 0 10px rgba(255, 69, 0, 0.8); }
+        .fire-card .card-list li::before { color: #ff5500; }
+
+        @keyframes fireGlow {
+            0% { box-shadow: 0 0 10px rgba(255, 69, 0, 0.3); border-color: #ff4500; }
+            100% { box-shadow: 0 0 25px rgba(255, 100, 0, 0.6); border-color: #ff7300; }
+        }
+
+        /* Медиа-запрос для ПК: делаем карточку 1000р горизонтальной */
+        @media (min-width: 768px) {
+            .fire-card {
+                grid-column: span 2;
+                flex-direction: row;
+                align-items: center;
+                text-align: left;
+                padding: 30px;
+                gap: 30px;
+            }
+            .fire-left {
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                min-width: 200px;
+                border-right: 2px solid rgba(255, 69, 0, 0.3);
+                padding-right: 30px;
+            }
+            .fire-right { flex-grow: 1; }
+            .fire-card .card-list { margin-bottom: 0; }
+            .fire-card .price-wrapper { margin-bottom: 20px; }
+        }
+
+        /* --- Модальные окна --- */
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.8);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 2000;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.3s ease;
+            backdrop-filter: blur(8px);
+        }
+        .modal-overlay.active {
+            opacity: 1;
+            visibility: visible;
+        }
+        .modal-content {
+            background: var(--mc-bg-dark);
+            border: 4px solid #555;
+            padding: 40px;
+            max-width: 600px;
+            width: 90%;
+            border-radius: 24px;
+            text-align: center;
+            position: relative;
+            transform: scale(0.9) translateY(20px);
+            opacity: 0;
+            transition: transform 0.3s ease-out, opacity 0.3s ease-out;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.8);
+        }
+        .modal-overlay.active .modal-content {
+            transform: scale(1) translateY(0);
+            opacity: 1;
+        }
+
+        .modal-content h2 { color: #ffaa00; margin-bottom: 20px; font-weight: 900; }
+        .modal-content p { margin-bottom: 20px; font-size: 1rem; }
+
+        .modal-buttons {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            justify-content: center;
+            margin-top: 30px;
+        }
+
+        .close-left, .close-right {
+            position: absolute;
+            background: none;
+            border: none;
+            cursor: pointer;
+            transition: transform 0.2s ease-out;
+        }
+        .close-left { top: 15px; left: 20px; color: #ff5555; font-size: 2rem; font-weight: bold; }
+        .close-right { top: 15px; right: 20px; color: white; font-size: 1.5rem; }
+
+        .close-left:hover { transform: scale(1.2) rotate(-90deg); color: #ff0000; }
+        .close-right:hover { transform: scale(1.2) rotate(90deg); color: #ff5555; }
+
+        .rules-list { text-align: left; margin: 20px 0; }
+        .rules-list li { margin-bottom: 15px; }
+
+        .discord-nick-box {
+            background: rgba(0,0,0,0.5);
+            border: 2px solid #5865F2;
+            padding: 15px;
+            border-radius: 12px;
+            font-size: 1.5rem;
+            font-weight: bold;
+            margin-bottom: 20px;
+            color: white;
+            display: inline-block;
+        }
+
+    </style>
+</head>
+<body>
+
+    <div id="loader">
+        <div class="loader-text">PrivateSMP - Загружаем сайт</div>
+    </div>
+
+    <div class="bg-overlay"></div>
+
+    <!-- Кнопки управления -->
+    <button class="sidebar-toggle-btn" onclick="toggleSidebar()" id="sidebarBtn">☰</button>
+    <button class="toggle-ip-btn" onclick="toggleIpBanner()">IP Сервера</button>
+
+    <!-- Сайдбар -->
+    <div id="sidebar-overlay" onclick="toggleSidebar()"></div>
+    <div id="sidebar">
+        <h2>Связь</h2>
+
+        <!-- Кнопка Telegram -->
+        <a href="https://t.me/VortexFlare01" target="_blank" class="mc-btn social-btn tg-btn">
+            <svg class="social-icon" viewBox="0 0 24 24">
+                <path d="M12 0C5.37 0 0 5.37 0 12s5.37 12 12 12 12-5.37 12-12S18.63 0 12 0zm5.56 8.16l-1.94 9.12c-.14.65-.53.81-1.07.51l-2.96-2.18-1.43 1.38c-.16.16-.29.29-.59.29l.21-3.03 5.52-4.99c.24-.22-.05-.34-.37-.13l-6.83 4.3-2.94-.92c-.64-.2-.65-.64.13-.95l11.48-4.43c.53-.2 1.01.12.8.93z"/>
+            </svg>
+            Telegram
+        </a>
+
+        <!-- Кнопка Discord -->
+        <button onclick="openModal('discordModal'); toggleSidebar();" class="mc-btn social-btn discord-btn">
+            <svg class="social-icon" viewBox="0 0 24 24">
+                <path d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2498-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8745-.6171-1.2498a.077.077 0 00-.0788-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189z"/>
+            </svg>
+            Discord
+        </button>
+    </div>
+
+    <!-- Панель IP -->
+    <div id="ip-banner">
+        <span class="ip-text">Айпи адрес сервера: Private-Survival-02.aternos.me</span>
+        <button class="mc-btn" onclick="copyIp()">Копировать</button>
+    </div>
+
+    <div class="container">
+
+        <div class="intro-section">
+            <h1>Привет! Я - ZyriX</h1>
+            <p>
+                (или ShadowShtorm01), создатель нашего уютного сервера <strong>PrivateSMP</strong>. Я всегда стараюсь поддерживать сервер, делать его лучше и трачу на это кучу времени, а все для того, чтобы вам всегда было комфортно играть :)
+                <br><br>
+                Если вы цените мои старания, пожертвуйте мне на чашечку кофе! Часть с ваших денег пойдёт в копилку на новый, более мощный хостинг, чтобы сервер был производительнее и комфортнее! Также при поддержке вы получите приятные привилегии на сервере:
+            </p>
+        </div>
+
+        <div class="cards-grid">
+
+            <div class="card">
+                <div class="price-wrapper">
+                    <!-- Замените "icon-100.png" на название своей картинки (размер 32x32px) -->
+                    <img src="icon-100.png" alt="" class="card-icon" style="display: none;" onload="this.style.display='block'" onerror="this.style.display='none'">
+                    <div class="card-price">100 р.</div>
+                </div>
+                <div style="margin-bottom: 10px; font-weight: bold; color: #aaa;">Что получаете:</div>
+                <ul class="card-list">
+                    <li>Право создавать любую картинку на сервере (/image2map)</li>
+                </ul>
+                <button class="mc-btn" onclick="openModal('supportModal')">Поддержать</button>
+            </div>
+
+            <div class="card">
+                <div class="price-wrapper">
+                    <!-- Замените "icon-250.png" на свою картинку -->
+                    <img src="icon-250.png" alt="" class="card-icon" style="display: none;" onload="this.style.display='block'" onerror="this.style.display='none'">
+                    <div class="card-price">250 р.</div>
+                </div>
+                <div style="margin-bottom: 10px; font-weight: bold; color: #aaa;">Что получаете:</div>
+                <ul class="card-list">
+                    <li>Право создавать любую картинку на сервере (/image2map)</li>
+                    <li>Возможность делать себе любой ник (/name)</li>
+                </ul>
+                <button class="mc-btn" onclick="openModal('supportModal')">Поддержать</button>
+            </div>
+
+            <div class="card">
+                <div class="price-wrapper">
+                    <img src="icon-350.png" alt="" class="card-icon" style="display: none;" onload="this.style.display='block'" onerror="this.style.display='none'">
+                    <div class="card-price">350 р.</div>
+                </div>
+                <div style="margin-bottom: 10px; font-weight: bold; color: #aaa;">Что получаете:</div>
+                <ul class="card-list">
+                    <li>Право создавать любую картинку на сервере (/image2map)</li>
+                    <li>Возможность делать себе любой ник (/name)</li>
+                    <li>Входить в Vanish в любое время (/vanish)</li>
+                </ul>
+                <button class="mc-btn" onclick="openModal('supportModal')">Поддержать</button>
+            </div>
+
+            <div class="card">
+                <div class="price-wrapper">
+                    <img src="icon-500.png" alt="" class="card-icon" style="display: none;" onload="this.style.display='block'" onerror="this.style.display='none'">
+                    <div class="card-price">500 р.</div>
+                </div>
+                <div style="margin-bottom: 10px; font-weight: bold; color: #aaa;">Что получаете:</div>
+                <ul class="card-list">
+                    <li>Право создавать любую картинку на сервере (/image2map)</li>
+                    <li>Возможность делать себе любой ник (/name)</li>
+                    <li>Входить в Vanish в любое время (/vanish)</li>
+                    <li>Возможность входить в креатив в любое время (/creative)</li>
+                    <li>Возможность входить в наблюдателя в любое время (/spectate)</li>
+                </ul>
+                <button class="mc-btn" onclick="openModal('supportModal')">Поддержать</button>
+            </div>
+
+            <div class="card fire-card">
+                <div class="fire-left">
+                    <div class="price-wrapper">
+                        <img src="icon-1000.png" alt="" class="card-icon" style="display: none;" onload="this.style.display='block'" onerror="this.style.display='none'">
+                        <div class="card-price">1000 р.</div>
+                    </div>
+                    <button class="mc-btn" style="background-color: #ff5500; border-color: #aa3300; box-shadow: 0 4px 0 #882200;" onmouseover="this.style.backgroundColor='#ff7700'; this.style.boxShadow='0 6px 10px rgba(255, 85, 0, 0.3), 0 4px 0 #882200'" onmouseout="this.style.backgroundColor='#ff5500'; this.style.boxShadow='0 4px 0 #882200'" onclick="openModal('supportModal')">Поддержать</button>
+                </div>
+                <div class="fire-right">
+                    <div style="margin-bottom: 10px; font-weight: bold; color: #aaa;">Что получаете:</div>
+                    <ul class="card-list">
+                        <li>Право создавать любую картинку на сервере (/image2map)</li>
+                        <li>Возможность делать себе любой ник и префикс (/name)</li>
+                        <li>Входить в Vanish в любое время (/vanish)</li>
+                        <li>Возможность входить в креатив в любое время (/creative)</li>
+                        <li>Возможность входить в наблюдателя в любое время (/spectate)</li>
+                        <li>Полные админские права (Любой режим игры, любые команды)</li>
+                        <li>Право включать сервер самостоятельно когда угодно</li>
+                        <li style="color: #ffaa00; font-weight: bold;">И огромнейшую благодарность от создателя сервера! :)</li>
+                    </ul>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Модальные окна -->
+    <div id="supportModal" class="modal-overlay" onclick="closeModalOnOutsideClick(event, 'supportModal')">
+        <div class="modal-content">
+            <h2>Внимание!</h2>
+            <p>После отправки доната <strong>обязательно свяжитесь со мной в Telegram или Discord</strong>, чтобы я знал, что вы поддержали меня. После проверки доната я выдам вам нужные права в зависимости от суммы! :)</p>
+            <p style="color: #ff5555; font-size: 0.9rem;">
+                <strong>Важно!</strong> При получении прав на сервере не нарушайте правила и уважайте личное пространство других игроков! При нарушении правил мне придётся выдать вам бан на некоторое время. При слишком частых нарушениях мне придётся снять с вас ваши права :(
+            </p>
+            <div class="modal-buttons">
+                <a href="https://t.me/VortexFlare01" target="_blank" class="mc-btn">Связаться в ТГ</a>
+                <a href="https://www.donationalerts.com/r/shadowshtorm01" target="_blank" class="mc-btn">Перейти к поддержке</a>
+                <button class="mc-btn gray" onclick="closeModal('supportModal'); openModal('rulesModal')">Правила сервера</button>
+            </div>
+            <button class="close-right" onclick="closeModal('supportModal')">✖</button>
+        </div>
+    </div>
+
+    <div id="rulesModal" class="modal-overlay" onclick="closeModalOnOutsideClick(event, 'rulesModal')">
+        <div class="modal-content">
+            <button class="close-left" onclick="closeModal('rulesModal')">✖</button>
+            <h2>Правила сервера</h2>
+            <ul class="rules-list card-list">
+                <li>Не гриферить игроков.</li>
+                <li>Не мешать игровому процессу игроков без их согласия.</li>
+                <li>Не нарушать работу сервера (Не строить лаг-машины).</li>
+                <li>Не трогать чужие постройки игроков.</li>
+            </ul>
+            <p style="color: var(--mc-green-light); font-weight: bold;">Пожалуйста, соблюдайте правила сервера!</p>
+        </div>
+    </div>
+
+    <!-- Модальное окно Discord -->
+    <div id="discordModal" class="modal-overlay" onclick="closeModalOnOutsideClick(event, 'discordModal')">
+        <div class="modal-content" style="border-color: #5865F2;">
+            <button class="close-right" onclick="closeModal('discordModal')">✖</button>
+            <h2 style="color: #5865F2;">Связь в Discord</h2>
+            <p>Мой Discord для связи:</p>
+
+            <div class="discord-nick-box" id="discordNick">shadowshtorm01</div>
+            <br>
+            <button class="mc-btn discord-btn" style="margin-top: 0;" onclick="copyDiscord()">Скопировать ник</button>
+        </div>
+    </div>
+
+    <script>
+        // Убираем загрузочный экран
+        window.addEventListener('load', () => {
+            setTimeout(() => {
+                const loader = document.getElementById('loader');
+                loader.style.opacity = '0';
+                setTimeout(() => { loader.style.visibility = 'hidden'; }, 500);
+            }, 1000);
+        });
+
+        // Выезжающий баннер IP
+        function toggleIpBanner() {
+            const banner = document.getElementById('ip-banner');
+            banner.classList.toggle('show');
+        }
+
+        // Логика Сайдбара (обновлено для плавной анимации)
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const overlay = document.getElementById('sidebar-overlay');
+            const btn = document.getElementById('sidebarBtn');
+
+            sidebar.classList.toggle('active');
+            overlay.classList.toggle('active');
+
+            if(sidebar.classList.contains('active')) {
+                btn.innerHTML = '✖';
+                btn.style.color = '#ff5555';
+                btn.style.borderColor = '#ff5555';
+            } else {
+                btn.innerHTML = '☰';
+                btn.style.color = 'white';
+                btn.style.borderColor = 'var(--mc-gray)';
+            }
+        }
+
+        // Копирование IP
+        function copyIp() {
+            const ip = "Private-Survival-02.aternos.me";
+            navigator.clipboard.writeText(ip).then(() => {
+                const btn = document.querySelector('#ip-banner .mc-btn');
+                const originalText = btn.innerText;
+                btn.innerText = "Скопировано!";
+                btn.style.backgroundColor = "#5cbf3f";
+                setTimeout(() => {
+                    btn.innerText = originalText;
+                    btn.style.backgroundColor = "";
+                }, 2000);
+            });
+        }
+
+        // Копирование Discord ника
+        function copyDiscord() {
+            const nick = "shadowshtorm01";
+            navigator.clipboard.writeText(nick).then(() => {
+                const btn = document.querySelector('#discordModal .discord-btn');
+                const originalText = btn.innerText;
+                btn.innerText = "Успешно скопировано!";
+                btn.style.backgroundColor = "#3ba55c"; // Зеленый дискордовский цвет успеха
+                btn.style.borderColor = "#2d7d46";
+                btn.style.boxShadow = "0 4px 0 #2d7d46";
+
+                setTimeout(() => {
+                    btn.innerText = originalText;
+                    btn.style.backgroundColor = "";
+                    btn.style.borderColor = "";
+                    btn.style.boxShadow = "";
+                }, 2000);
+            });
+        }
+
+        // Управление модальными окнами
+        function openModal(id) {
+            document.getElementById(id).classList.add('active');
+        }
+
+        function closeModal(id) {
+            document.getElementById(id).classList.remove('active');
+        }
+
+        function closeModalOnOutsideClick(event, id) {
+            if (event.target.id === id) {
+                closeModal(id);
+            }
+        }
+    </script>
+</body>
+</html>
